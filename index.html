@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Shreya Mishra</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      max-width: 800px;
+      margin: auto;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 32px;
+    }
+    input, textarea {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      font-size: 15px;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px 18px;
+      background: black;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    .post {
+      background: white;
+      padding: 15px;
+      margin-top: 20px;
+      border-radius: 10px;
+    }
+    .date {
+      font-size: 12px;
+      color: gray;
+    }
+    .actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 15px;
+    }
+    .comment-box {
+      margin-top: 10px;
+    }
+    .comment {
+      background: #eee;
+      padding: 6px;
+      border-radius: 6px;
+      margin-top: 4px;
+    }
+    body.dark {
+      background: #111;
+      color: white;
+    }
+    body.dark .post {
+      background: #222;
+    }
+  </style>
+</head>
+<body>
+
+<button id="loginBtn">Login</button>
+<button onclick="toggleDarkMode()">🌙</button>
+
+<h1>Shreya Mishra</h1>
+
+<input type="text" id="title" placeholder="Title...">
+<textarea id="content" placeholder="Write your thoughts..."></textarea>
+
+<button id="postBtn" style="display:none;" onclick="post()">Post</button>
+
+<div id="posts"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "YOUR_KEY",
+    authDomain: "YOUR_DOMAIN",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_BUCKET",
+    messagingSenderId: "YOUR_ID",
+    appId: "YOUR_APP_ID"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const ADMIN_EMAIL = "yourgmail@gmail.com";
+
+  function login() {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    auth.signInWithPopup(provider);
+  }
+
+  function logout() {
+    auth.signOut();
+  }
+
+  auth.onAuthStateChanged(user => {
+    const btn = document.getElementById("loginBtn");
+    const postBtn = document.getElementById("postBtn");
+
+    if (user && user.email === ADMIN_EMAIL) {
+      btn.innerText = "Logout";
+      btn.onclick = logout;
+      postBtn.style.display = "block";
+    } else {
+      btn.innerText = "Login";
+      btn.onclick = login;
+      postBtn.style.display = "none";
+    }
+  });
+
+  function post() {
+    const title = document.getElementById("title").value;
+    const content = document.getElementById("content").value;
+    if (!title || !content) return;
+
+    db.collection("posts").add({
+      title,
+      content,
+      createdAt: new Date(),
+      likes: 0
+    });
+
+    document.getElementById("title").value = "";
+    document.getElementById("content").value = "";
+  }
+
+  db.collection("posts").orderBy("createdAt", "desc").onSnapshot(snapshot => {
+    const postsDiv = document.getElementById("posts");
+    postsDiv.innerHTML = "";
+
+    snapshot.forEach(doc => {
+      const d = doc.data();
+      const time = d.createdAt?.toDate().toLocaleString();
+
+      postsDiv.innerHTML += `
+        <div class="post" id="post-${doc.id}">
+          <h2>${d.title}</h2>
+          <div class="date">${time}</div>
+          <p>${d.content}</p>
+
+          <div class="actions">
+            <button onclick="likePost('${doc.id}')">❤️ Like</button>
+            <button onclick="toggleComments('${doc.id}')">💬 Comment</button>
+            <button onclick="sharePost('${doc.id}')">🔗 Share</button>
+          </div>
+
+          <div class="comment-box" id="comments-${doc.id}" style="display:none;">
+            <input id="comment-input-${doc.id}" placeholder="Write a comment...">
+            <button onclick="addComment('${doc.id}')">Post</button>
+            <div id="comment-list-${doc.id}"></div>
+          </div>
+        </div>
+      `;
+    });
+  });
+
+  function likePost(postId) {
+    db.collection("posts").doc(postId).update({
+      likes: firebase.firestore.FieldValue.increment(1)
+    });
+  }
+
+  function toggleComments(postId) {
+    const box = document.getElementById(`comments-${postId}`);
+    box.style.display = box.style.display === "none" ? "block" : "none";
+    loadComments(postId);
+  }
+
+  function addComment(postId) {
+    const input = document.getElementById(`comment-input-${postId}`);
+    if (!input.value) return;
+
+    db.collection("posts").doc(postId).collection("comments").add({
+      text: input.value,
+      createdAt: new Date()
+    });
+
+    input.value = "";
+  }
+
+  function loadComments(postId) {
+    const list = document.getElementById(`comment-list-${postId}`);
+
+    db.collection("posts").doc(postId)
+      .collection("comments")
+      .orderBy("createdAt", "desc")
+      .onSnapshot(snapshot => {
+        list.innerHTML = "";
+        snapshot.forEach(doc => {
+          const c = doc.data();
+          list.innerHTML += `<div class="comment">${c.text}</div>`;
+        });
+      });
+  }
+
+  function sharePost(postId) {
+    const url = window.location.href + `#post-${postId}`;
+    if (navigator.share) {
+      navigator.share({ title: "Shreya Mishra's Post", url: url });
+    } else {
+      prompt("Copy this link:", url);
+    }
+  }
+
+  function toggleDarkMode() {
+    document.body.classList.toggle("dark");
+  }
+</script>
+
+</body>
+</html>

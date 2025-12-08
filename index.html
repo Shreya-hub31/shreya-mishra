@@ -77,50 +77,56 @@
 
 <div id="posts"></div>
 
+<!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
 <script>
+  // Your Firebase configuration
   const firebaseConfig = {
-    apiKey: "YOUR_KEY",
-    authDomain: "YOUR_DOMAIN",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_BUCKET",
-    messagingSenderId: "YOUR_ID",
-    appId: "YOUR_APP_ID"
+    apiKey: "AIzaSyDJiBFWCiq12ATz67pI6S2D-065n2Akhc0",
+    authDomain: "shreya-mishra-blog.firebaseapp.com",
+    projectId: "shreya-mishra-blog",
+    storageBucket: "shreya-mishra-blog.firebasestorage.app",
+    messagingSenderId: "648545238986",
+    appId: "1:648545238986:web:889160a9455bcff76d1933"
   };
 
+  // Initialize Firebase
   firebase.initializeApp(firebaseConfig);
   const auth = firebase.auth();
   const db = firebase.firestore();
 
+  // Replace with your Gmail for admin
   const ADMIN_EMAIL = "shreyamishra3694@gmail.com";
 
-  function login() {
-    const provider = new firebase.auth.GoogleAuthProvider();
-    auth.signInWithPopup(provider);
-  }
+  // Login / Logout
+  const loginBtn = document.getElementById("loginBtn");
+  loginBtn.addEventListener("click", () => {
+    if (auth.currentUser) {
+      auth.signOut();
+    } else {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider).catch(err => {
+        alert("Login failed: " + err.message);
+      });
+    }
+  });
 
-  function logout() {
-    auth.signOut();
-  }
-
+  // Show/hide admin panel
   auth.onAuthStateChanged(user => {
-    const btn = document.getElementById("loginBtn");
     const adminPanel = document.getElementById("adminPanel");
-
     if (user && user.email === ADMIN_EMAIL) {
-      btn.innerText = "Logout";
-      btn.onclick = logout;
+      loginBtn.innerText = "Logout";
       adminPanel.style.display = "block";
     } else {
-      btn.innerText = "Login";
-      btn.onclick = login;
+      loginBtn.innerText = "Login";
       adminPanel.style.display = "none";
     }
   });
 
+  // Post a new update
   function post() {
     const title = document.getElementById("title").value;
     const content = document.getElementById("content").value;
@@ -138,6 +144,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  // Display posts
   db.collection("posts").orderBy("createdAt", "desc").onSnapshot(snapshot => {
     const postsDiv = document.getElementById("posts");
     postsDiv.innerHTML = "";
@@ -168,18 +175,21 @@
     });
   });
 
+  // Like a post
   function likePost(postId) {
     db.collection("posts").doc(postId).update({
       likes: firebase.firestore.FieldValue.increment(1)
     });
   }
 
+  // Toggle comment box
   function toggleComments(postId) {
     const box = document.getElementById(`comments-${postId}`);
     box.style.display = box.style.display === "none" ? "block" : "none";
     loadComments(postId);
   }
 
+  // Add comment
   function addComment(postId) {
     const input = document.getElementById(`comment-input-${postId}`);
     if (!input.value) return;
@@ -192,6 +202,7 @@
     input.value = "";
   }
 
+  // Load comments
   function loadComments(postId) {
     const list = document.getElementById(`comment-list-${postId}`);
     db.collection("posts").doc(postId)
@@ -206,6 +217,7 @@
       });
   }
 
+  // Share post
   function sharePost(postId) {
     const url = window.location.href + `#post-${postId}`;
     if (navigator.share) {
@@ -215,9 +227,11 @@
     }
   }
 
+  // Dark mode toggle
   function toggleDarkMode() {
     document.body.classList.toggle("dark");
   }
+
 </script>
 
 </body>

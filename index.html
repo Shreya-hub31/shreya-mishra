@@ -68,10 +68,12 @@
 
 <h1>Shreya Mishra</h1>
 
-<input type="text" id="title" placeholder="Title...">
-<textarea id="content" placeholder="Write your thoughts..."></textarea>
-
-<button id="postBtn" style="display:none;" onclick="post()">Post</button>
+<!-- Admin Panel: Only visible to you -->
+<div id="adminPanel" style="display:none;">
+  <input type="text" id="title" placeholder="Title...">
+  <textarea id="content" placeholder="Write your thoughts..."></textarea>
+  <button id="postBtn" onclick="post()">Post</button>
+</div>
 
 <div id="posts"></div>
 
@@ -90,7 +92,6 @@
   };
 
   firebase.initializeApp(firebaseConfig);
-
   const auth = firebase.auth();
   const db = firebase.firestore();
 
@@ -107,16 +108,16 @@
 
   auth.onAuthStateChanged(user => {
     const btn = document.getElementById("loginBtn");
-    const postBtn = document.getElementById("postBtn");
+    const adminPanel = document.getElementById("adminPanel");
 
     if (user && user.email === ADMIN_EMAIL) {
       btn.innerText = "Logout";
       btn.onclick = logout;
-      postBtn.style.display = "block";
+      adminPanel.style.display = "block";
     } else {
       btn.innerText = "Login";
       btn.onclick = login;
-      postBtn.style.display = "none";
+      adminPanel.style.display = "none";
     }
   });
 
@@ -134,6 +135,7 @@
 
     document.getElementById("title").value = "";
     document.getElementById("content").value = "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   db.collection("posts").orderBy("createdAt", "desc").onSnapshot(snapshot => {
@@ -192,7 +194,6 @@
 
   function loadComments(postId) {
     const list = document.getElementById(`comment-list-${postId}`);
-
     db.collection("posts").doc(postId)
       .collection("comments")
       .orderBy("createdAt", "desc")
